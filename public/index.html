@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Personal Web Reader Proxy</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+body{margin:0;background:#10131a;color:#eef2f8}
+main{max-width:900px;margin:0 auto;padding:28px 18px}
+h1{font-size:1.45rem;margin:0 0 8px}
+p{color:#aeb8c8;line-height:1.6}
+.panel{background:#1a202b;border:1px solid #303a49;border-radius:14px;padding:18px;margin-top:18px}
+label{display:block;font-size:.9rem;margin:12px 0 6px;color:#cbd5e1}
+input{box-sizing:border-box;width:100%;padding:13px;border-radius:9px;border:1px solid #465367;background:#0e131b;color:#fff;font-size:1rem}
+button{margin-top:14px;padding:12px 18px;border:0;border-radius:9px;background:#3978e8;color:white;font-weight:700;font-size:1rem}
+button:disabled{opacity:.55}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;font-family:inherit;background:#0b0f15;padding:16px;border-radius:10px;min-height:160px}
+.small{font-size:.82rem;color:#8e9bad}
+#status{margin-top:12px;color:#9ec1ff}
+</style>
+</head>
+<body>
+<main>
+  <h1>Personal Web Reader Proxy</h1>
+  <p>許可したHTTPSサイトの本文をCloudflare経由で取得して読む、個人用の軽量Webプロキシです。</p>
+  <section class="panel">
+    <label for="token">アクセストークン</label>
+    <input id="token" type="password" autocomplete="off" placeholder="Cloudflareに設定した PROXY_TOKEN">
+    <label for="url">取得するURL</label>
+    <input id="url" type="url" inputmode="url" placeholder="https://example.com/" autocomplete="url">
+    <button id="go">ページを取得</button>
+    <div id="status" role="status"></div>
+  </section>
+  <section class="panel">
+    <h2>取得結果</h2>
+    <pre id="result">ここにページ本文が表示されます。</pre>
+  </section>
+  <p class="small">この初期版は安全性を優先したテキスト閲覧用です。画像・動画・ログイン・JavaScript実行・複雑なWebアプリの完全な表示には対応しません。トークンはブラウザに保存しません。</p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+$("go").addEventListener("click", async () => {
+  const token = $("token").value.trim();
+  const url = $("url").value.trim();
+  if (!token || !url) { $("status").textContent = "トークンとURLを入力してください。"; return; }
+  $("go").disabled = true;
+  $("status").textContent = "取得中…";
+  $("result").textContent = "";
+  try {
+    const response = await fetch("/api/proxy", {
+      method: "POST",
+      headers: {"Content-Type":"application/json","Authorization":"Bearer " + token},
+      body: JSON.stringify({url})
+    });
+    const body = await response.text();
+    if (!response.ok) throw new Error(body || `HTTP ${response.status}`);
+    $("result").textContent = body;
+    $("status").textContent = "取得しました。";
+  } catch (e) {
+    $("status").textContent = "エラー: " + e.message;
+  } finally {
+    $("go").disabled = false;
+  }
+});
+</script>
+</body>
+</html>
