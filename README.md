@@ -1,51 +1,36 @@
-# Cloudflare Pages Personal Web Reader Proxy
+# Personal Web Proxy v2 (Cloudflare Pages)
 
-個人用の「テキスト閲覧型」Webプロキシです。Pages Functionsで許可済みHTTPSホストのHTML / text本文を取得し、HTMLはJavaScript等を実行しないプレーンテキストにして返します。
+これはCloudflare Pages Functionsを使った個人用のブラウザ型HTTP/HTTPSプロキシです。HTMLのリンクや画像・スクリプト等の参照先をプロキシURLへ書き換え、画像/CSS/JS/フォント等を中継します。
 
-## 重要な仕様
+## 対応範囲
+- HTMLページの表示（リンク・画像・script・iframe・form等のURLを書き換え）
+- 画像、CSS、JavaScript、フォント、音声・動画などのリソースをストリーミング中継
+- CSS内の `url()` / `@import` をプロキシ経由に書き換え
+- iPhone / PCのブラウザUI
+- トークンログイン、HttpOnly/Secure/SameSiteセッションCookie
+- HTTP/HTTPS、80/443ポート、リダイレクト先の検査
 
-- iPhone / PCのブラウザで利用可能
-- Cloudflare Pages + Pages Functions
-- 認証: `PROXY_TOKEN`（Bearerトークン）
-- 接続先: `ALLOWED_HOSTS` に完全一致したホスト名のみ
-- HTTPSのみ、リダイレクト先も毎回許可リストを検査
-- 取得上限: 1リクエスト1MB、リダイレクト最大4回
-- HTML / text/plainのみ。画像、動画、ログイン、JavaScript実行、複雑なSPAの完全表示には非対応
-- トークンはUI上で保存しない
+## 制限事項（重要）
+これは本格的なVPNや透過型プロキシではありません。上流サイトのCookieを転送・保存しないため、多くのログイン必須サイト、認証フロー、カート等は動作しません。JavaScriptが実行時に組み立てる絶対URL、CORS依存API、WebSocket、Service Worker、複雑なSPA、動画DRM、サイト側のボット対策等も完全には対応できません。YouTube等の巨大サイトの完全再生・完全表示は保証しません。
+任意の外部URLへ接続するため、アクセストークンを強固に管理し、第三者に共有しないでください。サイト利用規約・著作権・アクセス制限を守ってください。
 
-この構成は任意URLを無制限に閲覧する匿名プロキシではありません。自分が利用権限を持つサイトだけを許可リストに登録してください。
+## デプロイ
+1. ZIPを展開し、フォルダの中身をGitHubリポジトリのルートにアップロード。
+2. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git。
+3. Framework preset: `None`、Build command: 空欄、Build output directory: `public`。
+4. Settings → Variables and Secrets に `PROXY_TOKEN` をSecretとして設定。十分に長いランダム文字列を使う。
+5. 保存して再デプロイ。
+6. `https://<project>.pages.dev/` を開き、トークンでログインしてURLを入力。
 
-## デプロイ手順
-
-1. このフォルダの内容をGitHubの新しいリポジトリにpushします。
-2. Cloudflare Dashboard → Workers & Pages → Create → Pages → Connect to Git でリポジトリを接続します。
-3. Framework presetは `None`、Build commandは空欄、Build output directoryは `public` にします。
-4. Pagesプロジェクトの Settings → Variables and Secrets で次を設定します。
-   - `PROXY_TOKEN`: 十分に長いランダムな秘密文字列。Secretとして登録。
-   - `ALLOWED_HOSTS`: `example.com,www.example.com` のようなカンマ区切りのホスト名。ポートやパス、ワイルドカードは書かず、必要なホストだけ登録。
-5. 内Deploy後、`https://<project>.pages.dev/` を開き、トークンと許可済みURLを入力します。
-
-## トークン生成例
-
-macOS / Linux:
+トークン生成:
 ```sh
 openssl rand -hex 32
 ```
 
-PowerShell:
-```powershell
-[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)).ToLower()
-```
+## ファイル構成
+- `public/index.html`
+- `functions/api/session.js`
+- `functions/p/[[path]].js`
 
-## ローカル開発
-
-```sh
-npm install -D wrangler
-npx wrangler pages dev public --compatibility-date=2026-12-24
-```
-
-ローカルで環境変数を設定する場合は、Wranglerのローカル用Secret設定を使ってください。実際のSecretをGitへコミットしないでください。
-
-## 無料枠について
-
-Pages Functionsの呼び出しはWorkers Freeの利用枠に計上されます。無料枠・CPU時間・日次リクエスト上限は変更されることがあるため、デプロイ前にCloudflare公式の料金・制限ページを確認してください。通信先サイトの規約やアクセス制限も遵守してください。
+## 無料枠
+Pages FunctionsのリクエストはWorkers Freeの制限に計上されます。無料枠、CPU制限、サブリクエスト等は変更されるため、最新のCloudflare公式制限を確認してください。
