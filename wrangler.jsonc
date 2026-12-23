@@ -1,8 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "personal-web-proxy",
+  "name": "proxy2",
   "main": "src/index.js",
-  "compatibility_date": "2026-12-24",
+  "compatibility_date": "2026-12-22",
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
