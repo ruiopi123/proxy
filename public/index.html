@@ -2,67 +2,64 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131b">
 <title>Personal Web Proxy</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#11151d;color:#edf2fa;font:15px system-ui,-apple-system,sans-serif}
-header{padding:12px;display:flex;gap:8px;align-items:center;background:#1a2230;border-bottom:1px solid #344052;position:sticky;top:0;z-index:2}
-input{min-width:0;border:1px solid #46556c;border-radius:9px;background:#0c1119;color:#fff;padding:11px;font:inherit}
-#url{flex:1}button{border:0;border-radius:9px;background:#3978e8;color:white;padding:10px 14px;font-weight:700;font:inherit}
-#login{max-width:520px;margin:10vh auto;padding:22px;background:#1a2230;border:1px solid #344052;border-radius:16px}
-#login input{width:100%;margin:8px 0}#login button{width:100%;margin-top:8px}
-#browser{height:calc(100dvh - 66px);width:100%;border:0;background:white}
-#status{padding:7px 12px;color:#a9bad2;font-size:12px;background:#151c27}
-.hidden{display:none!important}
-@media(max-width:600px){header{gap:5px;padding:8px}button{padding:10px;font-size:13px}#url{font-size:14px}}
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#10131b;color:#eef2ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at top,#202b42,#10131b 65%)}
+main{max-width:1050px;margin:auto;padding:24px 16px 40px}.panel{background:#171e2c;border:1px solid #303b50;border-radius:18px;padding:20px;box-shadow:0 12px 40px #0005}
+h1{font-size:24px;margin:0 0 6px}.sub{color:#aab6cc;font-size:14px;margin:0 0 18px}
+.row{display:flex;gap:8px;flex-wrap:wrap}input{min-width:0;flex:1;background:#0e1420;border:1px solid #3b4962;color:white;border-radius:11px;padding:13px 14px;font-size:16px}
+button{border:0;border-radius:11px;background:#6d8cff;color:#081022;font-weight:700;padding:12px 16px;font-size:15px;cursor:pointer}button.secondary{background:#303c53;color:#eef2ff}
+#login{max-width:480px;margin:10vh auto}#status{min-height:24px;color:#f7c979;font-size:13px;margin-top:10px}
+#browser{display:none}.toolbar{margin:14px 0}.toolbar input{flex:1 1 360px}.framewrap{height:min(72vh,850px);min-height:420px;border:1px solid #3b4962;border-radius:14px;overflow:hidden;background:white}
+iframe{width:100%;height:100%;border:0;background:white}small{display:block;color:#9eabc1;line-height:1.6;margin-top:14px}
+@media(max-width:600px){main{padding:14px 10px}.panel{padding:16px}.framewrap{height:72vh;min-height:360px}}
 </style>
 </head>
 <body>
-<section id="login">
-<h2>Personal Web Proxy</h2>
-<p>個人用プロキシにログインしてください。</p>
-<input id="token" type="password" placeholder="アクセストークン" autocomplete="current-password">
-<button id="signIn">ログイン</button>
-<p id="loginStatus" role="status"></p>
+<main>
+<section id="login" class="panel">
+<h1>Personal Web Proxy</h1><p class="sub">個人用ウェブプロキシ</p>
+<div class="row"><input id="token" type="password" autocomplete="current-password" placeholder="PROXY_TOKEN"><button id="loginBtn">ログイン</button></div>
+<div id="status" role="status"></div>
+<small>Cloudflare Workerに設定したPROXY_TOKENを入力してください。</small>
 </section>
-<div id="app" class="hidden">
-<header>
-<button id="back" title="戻る">←</button>
-<button id="forward" title="進む">→</button>
-<button id="reload" title="再読み込み">↻</button>
-<input id="url" type="url" inputmode="url" placeholder="https://example.com">
-<button id="open">開く</button>
-</header>
-<div id="status">ログイン済み。HTTPSサイトを入力してください。</div>
-<iframe id="browser" title="Proxy browser" referrerpolicy="no-referrer"></iframe>
-</div>
+<section id="browser" class="panel">
+<h1>Proxy Browser</h1><p class="sub">URLを入力してページを開きます。</p>
+<div class="row"><button class="secondary" id="back">戻る</button><button class="secondary" id="forward">進む</button><button class="secondary" id="reload">再読込</button><button class="secondary" id="logout">ログアウト</button></div>
+<div class="row toolbar"><input id="address" type="url" placeholder="https://example.com"><button id="go">開く</button></div>
+<div class="framewrap"><iframe id="view" referrerpolicy="no-referrer" sandbox="allow-forms allow-scripts allow-same-origin allow-popups allow-downloads"></iframe></div>
+<small>画像・CSSなどの取得を中継します。複雑なSPA、ログイン必須サイト、動画配信、WebSocket、サイト独自APIなどは正常に動作しない場合があります。</small>
+</section>
+</main>
 <script>
 const $=id=>document.getElementById(id);
-async function checkSession(){
-  const r=await fetch('/api/session');
-  if(r.ok){$('login').classList.add('hidden');$('app').classList.remove('hidden');}
+const status=$("status"), login=$("login"), browser=$("browser"), frame=$("view"), address=$("address");
+function showBrowser(){login.style.display="none";browser.style.display="block"}
+async function loginNow(){
+ status.textContent="確認中…";
+ try{
+  const r=await fetch("/api/session",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({token:$("token").value})});
+  const d=await r.json(); if(!r.ok) throw new Error(d.error||"ログインできません");
+  showBrowser(); status.textContent="";
+ }catch(e){status.textContent=e.message}
 }
-$('signIn').onclick=async()=>{
-  $('loginStatus').textContent='認証中…';
-  const r=await fetch('/api/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:$('token').value})});
-  if(r.ok){$('token').value='';await checkSession();}
-  else $('loginStatus').textContent='認証に失敗しました。';
-};
-function navigate(){
-  let u;
-  try{u=new URL($('url').value);}catch{$('status').textContent='URLを確認してください。';return;}
-  if(!['http:','https:'].includes(u.protocol)){ $('status').textContent='HTTP / HTTPSのみ対応です。';return;}
-  $('url').value=u.href;
-  $('browser').src='/p?url='+encodeURIComponent(u.href);
-  $('status').textContent='読み込み中: '+u.hostname;
+function go(){
+ let value=address.value.trim(); if(!value)return;
+ if(!/^https?:\/\//i.test(value)) value="https://"+value;
+ try{const u=new URL(value);if(!["http:","https:"].includes(u.protocol))throw 0;address.value=u.href;frame.src="/p?url="+encodeURIComponent(u.href)}
+ catch{status.textContent="URLを確認してください"}
 }
-$('open').onclick=navigate;
-$('url').addEventListener('keydown',e=>{if(e.key==='Enter')navigate();});
-$('reload').onclick=()=>{try{$('browser').contentWindow.location.reload();}catch{$('browser').src=$('browser').src;}};
-$('back').onclick=()=>{try{$('browser').contentWindow.history.back();}catch{}};
-$('forward').onclick=()=>{try{$('browser').contentWindow.history.forward();}catch{}};
-checkSession();
+$("loginBtn").addEventListener("click",loginNow);
+$("token").addEventListener("keydown",e=>{if(e.key==="Enter")loginNow()});
+$("go").addEventListener("click",go);
+address.addEventListener("keydown",e=>{if(e.key==="Enter")go()});
+$("back").addEventListener("click",()=>{try{frame.contentWindow.history.back()}catch{}});
+$("forward").addEventListener("click",()=>{try{frame.contentWindow.history.forward()}catch{}});
+$("reload").addEventListener("click",()=>{try{frame.contentWindow.location.reload()}catch{if(address.value)go()}});
+$("logout").addEventListener("click",async()=>{await fetch("/api/session",{method:"DELETE"});frame.src="about:blank";browser.style.display="none";login.style.display="block";$("token").value=""});
+fetch("/api/session",{method:"GET"}).then(r=>{if(r.ok)showBrowser()}).catch(()=>{});
 </script>
-</body>
-</html>
+</body></html>
